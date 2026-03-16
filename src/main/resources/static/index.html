@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kifurushi | Track Parcel</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+        body { background-color: #f4f7f6; color: #333; display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
+
+        .container { background: #fff; width: 100%; max-width: 450px; border-radius: 20px; padding: 40px 30px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); text-align: center; }
+        .logo-box { background: #eef2ff; color: #2563eb; width: 70px; height: 70px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 32px; margin: 0 auto 20px; }
+        h1 { font-size: 24px; color: #111; margin-bottom: 5px; }
+        p.subtitle { font-size: 13px; color: #6b7280; margin-bottom: 30px; }
+
+        .search-area { display: flex; gap: 10px; margin-bottom: 20px; }
+        input[type="text"] { flex: 1; padding: 14px 18px; border: 2px solid #e5e7eb; border-radius: 12px; font-size: 15px; outline: none; transition: 0.3s; }
+        input[type="text"]:focus { border-color: #2563eb; }
+        button.track-btn { background: #2563eb; color: #fff; border: none; padding: 0 25px; border-radius: 12px; font-weight: 600; cursor: pointer; transition: 0.3s; }
+        button.track-btn:hover { background: #1d4ed8; }
+
+        /* Loader & Error */
+        .loader { display: none; margin: 20px auto; border: 3px solid #f3f3f3; border-top: 3px solid #2563eb; border-radius: 50%; width: 24px; height: 24px; animation: spin 1s linear infinite; }
+        .error-message { display: none; color: #dc2626; font-size: 13px; margin-bottom: 20px; font-weight: 500; }
+
+        /* Result Card */
+        .result-card { display: none; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 16px; padding: 20px; text-align: left; animation: fadeIn 0.4s ease; }
+        .badge { display: inline-block; padding: 5px 12px; border-radius: 20px; font-size: 11px; font-weight: 700; margin-bottom: 15px; }
+        .badge.PICKED_UP { background: #dcfce7; color: #166534; }
+        .badge.PENDING { background: #fef9c3; color: #854d0e; }
+        .badge.IN_TRANSIT { background: #dbeafe; color: #1e40af; }
+        .badge.DEPOSITED { background: #dbeafe; color: #1e40af; }
+
+        .detail-row { margin-bottom: 12px; }
+        .detail-row label { display: block; font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; }
+        .detail-row span { display: block; font-size: 15px; font-weight: 600; color: #0f172a; }
+
+        .shop-box { margin-top: 20px; padding-top: 15px; border-top: 1px dashed #cbd5e1; }
+
+        /* 2. ADDED MAP STYLES */
+        .map-container { width: 100%; height: 200px; border-radius: 12px; margin-top: 15px; display: none; z-index: 1; border: 1px solid #e2e8f0; }
+
+        .map-btn { display: none; margin-top: 15px; text-decoration: none; background: #f0fdf4; color: #166534; padding: 12px 15px; border-radius: 10px; font-size: 14px; font-weight: 600; text-align: center; border: 1px solid #bbf7d0; transition: 0.3s; cursor: pointer; display: block;}
+        .map-btn:hover { background: #dcfce7; }
+
+        /* Report Button & Modal Styles */
+        .report-trigger { display: block; margin-top: 15px; text-align: center; color: #dc2626; font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer; transition: 0.3s; }
+        .report-trigger:hover { text-decoration: underline; }
+
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); align-items: center; justify-content: center; z-index: 1000; animation: fadeIn 0.3s ease; }
+        .modal-content { background: #fff; width: 90%; max-width: 400px; border-radius: 16px; padding: 25px; position: relative; text-align: left; }
+        .close-btn { position: absolute; top: 15px; right: 20px; cursor: pointer; font-size: 24px; color: #94a3b8; transition: 0.3s; }
+        .close-btn:hover { color: #333; }
+        .modal-title { font-size: 18px; font-weight: 600; margin-bottom: 15px; color: #0f172a; }
+
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; font-size: 12px; color: #64748b; margin-bottom: 5px; font-weight: 500;}
+        .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 14px; font-family: 'Poppins', sans-serif; outline: none; background: #f8fafc; transition: 0.3s; }
+        .form-group select:focus, .form-group textarea:focus { border-color: #dc2626; background: #fff; }
+
+        .submit-btn { width: 100%; background: #dc2626; color: white; border: none; padding: 14px; border-radius: 8px; font-weight: 600; cursor: pointer; transition: 0.3s; margin-top: 10px;}
+        .submit-btn:hover { background: #b91c1c; }
+        .submit-btn:disabled { background: #fca5a5; cursor: not-allowed; }
+
+        .feedback-msg { margin-top: 15px; font-size: 13px; text-align: center; display: none; font-weight: 500;}
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="logo-box">📦</div>
+    <h1>Track Parcel</h1>
+    <p class="subtitle">Enter your Kifurushi tracking number below.</p>
+
+    <div class="search-area">
+        <input type="text" id="trackingInput" placeholder="e.g. TRK-12345" onkeypress="handleEnter(event)">
+        <button class="track-btn" onclick="trackParcel()">Track</button>
+    </div>
+
+    <div class="loader" id="loader"></div>
+    <div class="error-message" id="errorMsg"></div>
+
+    <div class="result-card" id="resultCard">
+        <div class="badge" id="resStatus">STATUS</div>
+
+        <div class="detail-row">
+            <label>Tracking Number</label>
+            <span id="resTracking">---</span>
+        </div>
+
+        <div class="detail-row">
+            <label>Deposited On</label>
+            <span id="resDate">---</span>
+        </div>
+
+        <div class="shop-box">
+            <div class="detail-row">
+                <label>Pickup Location</label>
+                <span id="resShopName">---</span>
+            </div>
+            <div class="detail-row">
+                <label>Agent Contact</label>
+                <span id="resShopPhone">---</span>
+            </div>
+
+            <div id="map" class="map-container"></div>
+
+            <a id="resMapBtn" href="#" target="_blank" class="map-btn" style="display: none;">🗺️ Get Directions</a>
+
+            <a class="report-trigger" onclick="openReportModal()">⚠️ Report an Issue</a>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="reportModal">
+    <div class="modal-content">
+        <span class="close-btn" onclick="closeReportModal()">×</span>
+        <div class="modal-title">Report an Issue</div>
+        <div class="form-group">
+            <label>Tracking Number</label>
+            <input type="text" id="reportTracking" disabled>
+        </div>
+        <div class="form-group">
+            <label>Reason for Report</label>
+            <select id="reportReason">
+                <option value="DELAYED">Delayed Package</option>
+                <option value="LOST">Lost Package</option>
+                <option value="DAMAGED">Damaged Items</option>
+                <option value="WRONG_LOCATION">Wrong Pickup Location</option>
+                <option value="OTHER">Other</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>Additional Details</label>
+            <textarea id="reportDetails" rows="4" placeholder="Please provide more details..."></textarea>
+        </div>
+        <button class="submit-btn" id="submitReportBtn" onclick="submitReport()">Submit Report</button>
+        <div class="feedback-msg" id="reportFeedbackMsg"></div>
+    </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+    let currentTrackingNumber = "";
+    let leafletMap = null; // Store the map instance globally
+    let mapMarker = null;
+
+    function handleEnter(e) { if (e.key === 'Enter') trackParcel(); }
+
+    async function trackParcel() {
+        const input = document.getElementById('trackingInput').value.trim();
+        if (!input) return;
+
+        document.getElementById('errorMsg').style.display = 'none';
+        document.getElementById('resultCard').style.display = 'none';
+        document.getElementById('loader').style.display = 'block';
+
+        // Hide map elements initially
+        document.getElementById('map').style.display = 'none';
+        document.getElementById('resMapBtn').style.display = 'none';
+
+        try {
+            const response = await fetch(`/api/public/track/${input}`);
+            document.getElementById('loader').style.display = 'none';
+
+            if (response.ok) {
+                const data = await response.json();
+
+                currentTrackingNumber = data.trackingNumber;
+
+                const statusEl = document.getElementById('resStatus');
+                statusEl.innerText = data.status.replace('_', ' ');
+                statusEl.className = `badge ${data.status}`;
+
+                document.getElementById('resTracking').innerText = data.trackingNumber;
+                document.getElementById('resShopName').innerText = data.shopName || 'Main Hub';
+                document.getElementById('resShopPhone').innerText = data.shopPhoneNumber || 'N/A';
+
+                if (data.depositedAt) {
+                    const date = new Date(data.depositedAt);
+                    document.getElementById('resDate').innerText = date.toLocaleDateString() + ' ' + date.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+                } else {
+                    document.getElementById('resDate').innerText = 'Unknown';
+                }
+
+                document.getElementById('resultCard').style.display = 'block';
+
+                // --- 5. INITIALIZE & UPDATE THE LEAFLET MAP ---
+                const lat = data.shopLatitude;
+                const lng = data.shopLongitude;
+
+                if (lat && lng && (lat !== 0.0 || lng !== 0.0)) {
+                    document.getElementById('map').style.display = 'block';
+
+                    // Update the directions button to use free OSM routing
+                    const mapBtn = document.getElementById('resMapBtn');
+                    mapBtn.href = `https://www.openstreetmap.org/directions?engine=osrm_car&route=;${lat},${lng}`;
+                    mapBtn.style.display = 'block';
+
+                    if (!leafletMap) {
+                        // Create map if it doesn't exist yet
+                        leafletMap = L.map('map').setView([lat, lng], 15);
+
+                        // Add the free OpenStreetMap tiles
+                        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                            maxZoom: 19,
+                            attribution: '&copy; OpenStreetMap contributors'
+                        }).addTo(leafletMap);
+
+                        // Add the blue pin
+                        mapMarker = L.marker([lat, lng]).addTo(leafletMap)
+                            .bindPopup(`<b>${data.shopName || 'Agent Location'}</b>`);
+                    } else {
+                        // If map already exists from a previous search, just move it
+                        leafletMap.setView([lat, lng], 15);
+                        mapMarker.setLatLng([lat, lng])
+                            .bindPopup(`<b>${data.shopName || 'Agent Location'}</b>`);
+                    }
+
+                    // Force the map to resize properly after becoming visible
+                    setTimeout(() => leafletMap.invalidateSize(), 200);
+                }
+
+            } else {
+                const errorText = await response.text();
+                showError(errorText || "Parcel not found. Please check the number.");
+            }
+        } catch (err) {
+            document.getElementById('loader').style.display = 'none';
+            showError("Network error. Make sure the server is running.");
+        }
+    }
+
+    function showError(msg) {
+        const errorEl = document.getElementById('errorMsg');
+        errorEl.innerText = msg;
+        errorEl.style.display = 'block';
+    }
+
+    // Modal logic remains exactly the same...
+    function openReportModal() {
+        document.getElementById('reportTracking').value = currentTrackingNumber;
+        document.getElementById('reportReason').value = 'DELAYED';
+        document.getElementById('reportDetails').value = '';
+        document.getElementById('reportFeedbackMsg').style.display = 'none';
+        document.getElementById('reportModal').style.display = 'flex';
+    }
+
+    function closeReportModal() {
+        document.getElementById('reportModal').style.display = 'none';
+    }
+
+    async function submitReport() {
+        const reason = document.getElementById('reportReason').value;
+        const details = document.getElementById('reportDetails').value.trim();
+        const msgEl = document.getElementById('reportFeedbackMsg');
+        const btn = document.getElementById('submitReportBtn');
+
+        if (!details) {
+            msgEl.innerText = "Please provide some additional details.";
+            msgEl.style.color = "#dc2626";
+            msgEl.style.display = "block";
+            return;
+        }
+
+        btn.disabled = true;
+        btn.innerText = "Submitting...";
+        msgEl.style.display = "none";
+
+        try {
+            const response = await fetch('/api/public/report', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ trackingNumber: currentTrackingNumber, reason: reason, details: details })
+            });
+
+            if (response.ok) {
+                const text = await response.text();
+                msgEl.innerText = text || "Report submitted successfully.";
+                msgEl.style.color = "#166534";
+                msgEl.style.display = "block";
+                setTimeout(closeReportModal, 2000);
+            } else {
+                msgEl.innerText = "Failed to submit report. Please try again.";
+                msgEl.style.color = "#dc2626";
+                msgEl.style.display = "block";
+            }
+        } catch (err) {
+            msgEl.innerText = "Network error. Please try again later.";
+            msgEl.style.color = "#dc2626";
+            msgEl.style.display = "block";
+        } finally {
+            btn.disabled = false;
+            btn.innerText = "Submit Report";
+        }
+    }
+</script>
+</body>
+</html>
